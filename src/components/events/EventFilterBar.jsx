@@ -1,7 +1,7 @@
 import { useDebounce } from "@/hooks/useDebounce";
 import { useEventFilters } from "@/hooks/useEventFilters";
 import api from "@/lib/axios";
-import { format, parseISO } from "date-fns";
+import { addDays, addMonths, endOfMonth, format, isSaturday, nextSaturday, parseISO, startOfMonth } from "date-fns";
 import { Calendar, ChevronDown, MapPin, RotateCcw, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { DayPicker } from "react-day-picker";
@@ -25,7 +25,7 @@ export default function EventFilterBar() {
   const { updateParams, filters, hasActiveFilters, resetFilters } = useEventFilters();
   const [categories, setCategories] = useState([]);
   const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
-  const [searchVal, setSearchVal] = useState(filters.search)
+  const [searchVal, setSearchVal] = useState(filters.search);
   const debounceValue = useDebounce(searchVal, 350);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [calendarTab, setCalendarTab] = useState("dates");
@@ -52,7 +52,7 @@ export default function EventFilterBar() {
   }
   function clearSearch() {
     setSearchVal("");
-    updateParams({ search: "" });
+    // updateParams({ search: "" });
   }
 
   function handleSorting(e) {
@@ -109,6 +109,94 @@ export default function EventFilterBar() {
     updateParams({ startDate: null, endDate: null });
   }
 
+  function applyPreset(id) {
+    const today = new Date();
+    // let nextRange;
+    // if (id === "today") {
+    //   nextRange = {
+    //     from: today,
+    //     to: today,
+    //   };
+    // }
+
+    // if (id === "weekend") {
+    //   const sat = isSaturday(today) ? today : nextSaturday(today);
+    //   nextRange = {
+    //     from: sat,
+    //     to: addDays(sat, 1),
+    //   };
+    // }
+
+    // if (id === "week") {
+    //   nextRange = {
+    //     from: today,
+    //     to: addDays(today, 7),
+    //   };
+    // }
+
+    // if (id === "month") {
+    //   nextRange = {
+    //     from: today,
+    //     to: endOfMonth(today),
+    //   };
+    // }
+
+    // if (id === "nextMonth") {
+    //   const next = addMonths(today, 1);
+    //   nextRange = {
+    //     from: startOfMonth(next),
+    //     to: endOfMonth(next),
+    //   };
+    // }
+
+    const presets = {
+      today: () => ({ from: today, to: today }),
+      weekend: () => {
+        const sat = isSaturday(today) ? today : nextSaturday(today);
+        return {
+          from: sat,
+          to: addDays(sat, 1),
+        };
+      },
+      week: () => ({ from: today, to: addDays(today, 7) }),
+      month: () => ({ from: today, to: endOfMonth(today) }),
+      nextMonth: () => {
+        const next = addMonths(today, 1);
+        return {
+          from: startOfMonth(next),
+          to: endOfMonth(next),
+        };
+      },
+    };
+
+    const rangeFun = presets[id];
+    if (!rangeFun) return;
+
+    const { from, to } = rangeFun();
+
+    setRange({ from, to });
+    updateParams({
+      startDate: format(from, "yyyy-MM-dd"),
+      endDate: format(to, "yyyy-MM-dd"),
+    });
+    setIsDatePickerOpen(false);
+  }
+
+  function dateLabel() {
+    const from = range?.from;
+    const to = range?.to;
+    // koi bhi date selected nhi hai
+    if (!from) {
+      return "Filter by Date";
+    }
+    // only from date selected hai
+    if (new Date(from).getTime() === new Date(to).getTime()) {
+      return format(from, "MMM dd, yyyy");
+    }
+    // range selected hai
+    return `${format(from, "MMM dd")} - ${format(to, "MMM dd, yyyy")}`;
+  }
+
   async function fetchCategories() {
     setIsCategoriesLoading(true);
     try {
@@ -126,7 +214,7 @@ export default function EventFilterBar() {
     if (debounceValue.trim() !== filters.search) {
       updateParams({ search: debounceValue.trim() });
     }
-  }, [debounceValue, filters.search])
+  }, [debounceValue])
 
   const activeFormat = filters.format;
   const activeCategory = filters.category;
@@ -206,7 +294,7 @@ export default function EventFilterBar() {
             className=" w-full flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-xl border transition-all cursor-pointer select-none bg-[#FAF9F5] border-[#DDD9CE] text-stone-700 hover:bg-stone-100"
           >
             <Calendar className="text-stone-400 w-4 h-4 absolute  left-3 top-1/2 -translate-y-1/2 pointer-events-none text-xs" />
-            <span className="pl-8 pr-7">Filter by Date</span>
+            <span className="pl-8 pr-7">{dateLabel()}</span>
             <ChevronDown className="text-stone-400 w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-xs" />
           </button>
 
@@ -244,7 +332,7 @@ export default function EventFilterBar() {
                   <div className="flex justify-center items-center overflow-x-auto py-1">
                     <DayPicker
                       mode="range"
-                      // pagedNavigation
+                      pagedNavigation
                       numberOfMonths={2}
                       navLayout="around"
                       disabled={{ before: new Date() }}
@@ -279,6 +367,7 @@ export default function EventFilterBar() {
                     ].map((p) => (
                       <button
                         key={p.id}
+                        onClick={() => applyPreset(p.id)}
                         type="button"
                         className="p-3.5 rounded-2xl border border-[#E0DCCF] hover:border-stone-900 bg-[#FAF9F5] hover:bg-white text-left transition-all cursor-pointer group shadow-2xs hover:shadow-xs"
                       >
@@ -301,15 +390,16 @@ export default function EventFilterBar() {
                 </div>
                 <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-3">
 
-                  <button
+                  {range.from && (<button
                     type="button"
                     onClick={clearDate}
                     className="text-xs text-stone-600 hover:text-stone-900 font-semibold cursor-pointer underline underline-offset-4"
                   >
                     Clear dates
-                  </button>
+                  </button>)}
                   <button
                     type="button"
+                    onClick={() => setIsDatePickerOpen(false)}
                     className="px-6 py-2 bg-[#222222] hover:bg-black text-white text-xs font-semibold rounded-full cursor-pointer transition-all shadow-sm active:scale-95 ml-auto sm:ml-0"
                   >
                     Done
