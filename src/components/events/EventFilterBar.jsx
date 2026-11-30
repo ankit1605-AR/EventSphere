@@ -1,9 +1,31 @@
 import { useDebounce } from "@/hooks/useDebounce";
 import { useEventFilters } from "@/hooks/useEventFilters";
 import api from "@/lib/axios";
-import { addDays, addMonths, endOfMonth, format, isSaturday, nextSaturday, parseISO, startOfMonth } from "date-fns";
-import { Calendar, ChevronDown, MapPin, RotateCcw, Search, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import {
+  addDays,
+  addMonths,
+  endOfMonth,
+  format,
+  isSaturday,
+  nextSaturday,
+  parseISO,
+  startOfMonth,
+} from "date-fns";
+import {
+  Calendar,
+  ChevronDown,
+  MapPin,
+  RotateCcw,
+  Search,
+  X,
+} from "lucide-react";
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { DayPicker } from "react-day-picker";
 
 const CITIES = [
@@ -21,24 +43,34 @@ const CITIES = [
   "Chandigarh",
 ];
 
-export default function EventFilterBar() {
-  const { updateParams, filters, hasActiveFilters, resetFilters } = useEventFilters();
+export const EventFilterBar = memo(() => {
+  const { updateParams, filters, hasActiveFilters, resetFilters } =
+    useEventFilters();
   const [categories, setCategories] = useState([]);
   const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
   const [searchVal, setSearchVal] = useState(filters.search);
-  const debounceValue = useDebounce(searchVal, 350);
+  const debouncedValue = useDebounce(searchVal, 350);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [calendarTab, setCalendarTab] = useState("dates");
   const [range, setRange] = useState({
     from: filters.startDate ? parseISO(filters.startDate) : undefined,
     to: filters.endDate ? parseISO(filters.endDate) : undefined,
   });
+  const [isMobile, setIsMobile] = useState(false);
+  const datePickerRef = useRef(null);
+
+  useEffect(() => {
+    if (filters.search !== searchVal && filters.search === "") {
+      setSearchVal("");
+    }
+  }, [filters.search]);
 
   const isDebouncing = searchVal.trim() !== filters.search.trim();
 
   function handleFormatChange(format) {
-    updateParams({ format })
+    updateParams({ format });
   }
+
   function handleIsPaid(entry) {
     updateParams({ isPaid: entry });
   }
@@ -47,9 +79,11 @@ export default function EventFilterBar() {
     e.preventDefault();
     updateParams({ search: searchVal.trim() });
   }
+
   function handleChangeCity(city) {
     updateParams({ city: city === "All" ? "" : city });
   }
+
   function clearSearch() {
     setSearchVal("");
     // updateParams({ search: "" });
@@ -59,6 +93,13 @@ export default function EventFilterBar() {
     const [sort, order] = e.target.value.split("_");
     updateParams({ sort, order });
   }
+
+  function clearDate(e) {
+    e.stopPropagation();
+    setRange({ from: undefined, to: undefined });
+    updateParams({ startDate: null, endDate: null });
+  }
+
   function handleRangeSelect(_, triggerDate) {
     if (!triggerDate) {
       setRange({ from: undefined, to: undefined });
@@ -94,6 +135,7 @@ export default function EventFilterBar() {
       // clicked on future date -> select range
       nextRange = { from: range.from, to: triggerDate };
     } else {
+      //inital/ single click
       nextRange = { from: triggerDate, to: triggerDate };
     }
 
@@ -104,10 +146,36 @@ export default function EventFilterBar() {
     });
   }
 
-  function clearDate() {
-    setRange({ from: undefined, to: undefined });
-    updateParams({ startDate: null, endDate: null });
+  async function fetchCategories() {
+    setIsCategoriesLoading(true);
+    try {
+      let { data } = await api.get("/api/categories");
+      setCategories(data);
+    } catch (error) {}
+    setIsCategoriesLoading(false);
   }
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  useEffect(() => {
+    const trimmedValue = debouncedValue.trim();
+    if (trimmedValue !== filters.search) {
+      updateParams({ search: trimmedValue });
+    }
+  }, [debouncedValue]);
+
+  const activeFormat = filters.format;
+  const activeCategory = filters.category;
+  const activeSorting = `${filters.sort}_${filters.order}`;
+
+  const totalCategoryEvent = useMemo(() => {
+    return categories.reduce((acc, currVal) => {
+      acc += currVal.eventCount;
+      return acc;
+    }, 0);
+  }, [categories]);
 
   function applyPreset(id) {
     const today = new Date();
@@ -197,36 +265,26 @@ export default function EventFilterBar() {
     return `${format(from, "MMM dd")} - ${format(to, "MMM dd, yyyy")}`;
   }
 
-  async function fetchCategories() {
-    setIsCategoriesLoading(true);
-    try {
-      let { data } = await api.get("/api/categories");
-      setCategories(data);
-    } catch (error) { }
-    setIsCategoriesLoading(false);
-  }
-
   useEffect(() => {
-    fetchCategories();
-  }, [])
-
-  useEffect(() => {
-    if (debounceValue.trim() !== filters.search) {
-      updateParams({ search: debounceValue.trim() });
+    if (!isDatePickerOpen) return;
+    function closeDatePicker(e) {
+      if (datePickerRef.current && !datePickerRef.current.contains(e.target)) {
+        setIsDatePickerOpen(false);
+      }
     }
-  }, [debounceValue])
+    document.addEventListener("click", closeDatePicker);
+    return () => document.removeEventListener("click", closeDatePicker);
+  }, [isDatePickerOpen]);
 
-  const activeFormat = filters.format;
-  const activeCategory = filters.category;
+  useEffect(() => {
+    function checkMobile() {
+      setIsMobile(window.innerWidth < 640);
+    }
+    checkMobile();
 
-  const totalCategoryEvent = useMemo(() => {
-    // console.log("calculation....");
-    return categories.reduce((acc, currVal) => {
-      acc += currVal.eventCount;
-      return acc;
-    }, 0);
-  }, [categories]);
-
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
 
   return (
     <div className="space-y-4">
@@ -287,53 +345,66 @@ export default function EventFilterBar() {
         </div>
 
         {/* Date Filter */}
-        <div className="relative min-w-35">
+        <div className="relative min-w-35" ref={datePickerRef}>
           <button
             type="button"
             onClick={() => setIsDatePickerOpen((prev) => !prev)}
-            className=" w-full flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-xl border transition-all cursor-pointer select-none bg-[#FAF9F5] border-[#DDD9CE] text-stone-700 hover:bg-stone-100"
+            className={`w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2 px-3.5 py-2 text-xs font-medium rounded-xl border transition-all cursor-pointer select-none ${
+              range?.from
+                ? "bg-orange-50 border-orange-200 text-[#C2410C]"
+                : "bg-[#FAF9F5] border-[#DDD9CE] text-stone-700 hover:bg-stone-100"
+            }`}
           >
-            <Calendar className="text-stone-400 w-4 h-4 absolute  left-3 top-1/2 -translate-y-1/2 pointer-events-none text-xs" />
-            <span className="pl-8 pr-7">{dateLabel()}</span>
-            <ChevronDown className="text-stone-400 w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-xs" />
+            <Calendar className=" w-4 h-4 absolute  left-3 top-1/2 -translate-y-1/2 pointer-events-none text-xs" />
+            <span className="w-full pl-8 pr-7">{dateLabel()}</span>
+            {range.from ? (
+              <X
+                className=" hover:text-rose-600 w-4 h-4 absolute z-100 right-3 top-1/2 -translate-y-1/2  text-xs"
+                onClick={clearDate}
+              />
+            ) : (
+              <ChevronDown className=" w-4 h-4 z-100 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-xs" />
+            )}
           </button>
 
-          {
-            isDatePickerOpen && (<div className="fixed inset-x-3 top-20 sm:top-auto sm:inset-x-auto sm:absolute sm:right-0 sm:mt-2 z-50 bg-white rounded-3xl shadow-2xl border border-[#EBE8DF] p-4 sm:p-6 animate-in fade-in zoom-in-95 duration-150 max-h-[88vh] overflow-y-auto sm:max-h-none sm:overflow-visible w-auto sm:w-167.5 max-w-[calc(100vw-1.5rem)] sm:max-w-167.5">
+          {isDatePickerOpen && (
+            <div className="fixed inset-x-3 top-20 sm:top-auto sm:inset-x-auto sm:absolute sm:right-0 sm:mt-2 z-50 bg-white rounded-3xl shadow-2xl border border-[#EBE8DF] p-4 sm:p-6 animate-in fade-in zoom-in-95 duration-150 max-h-[88vh] overflow-y-auto sm:max-h-none sm:overflow-visible w-auto sm:w-167.5 max-w-[calc(100vw-1.5rem)] sm:max-w-167.5">
               {/* Top Segmented Control (Dates vs Flexible) */}
               <div className="flex justify-center mb-4 sm:mb-5">
                 <div className="inline-flex p-1 bg-[#EBEAE5] rounded-full">
                   <button
                     type="button"
                     onClick={() => setCalendarTab("dates")}
-                    className={`px-5 sm:px-7 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${calendarTab === "dates"
-                      ? "bg-white text-stone-900 shadow-sm"
-                      : "text-stone-600 hover:text-stone-900"
-                      }`}
+                    className={`px-5 sm:px-7 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                      calendarTab === "dates"
+                        ? "bg-white text-stone-900 shadow-sm"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
                   >
                     Dates
                   </button>
                   <button
                     type="button"
                     onClick={() => setCalendarTab("flexible")}
-                    className={`px-5 sm:px-7 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${calendarTab === "flexible"
-                      ? "bg-white text-stone-900 shadow-sm"
-                      : "text-stone-600 hover:text-stone-900"
-                      }`}
+                    className={`px-5 sm:px-7 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                      calendarTab === "flexible"
+                        ? "bg-white text-stone-900 shadow-sm"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
                   >
                     Flexible
                   </button>
                 </div>
               </div>
 
-              {calendarTab === 'dates' ? (
+              {calendarTab === "dates" ? (
                 <>
                   {/* Dual-Month Airbnb-style DayPicker */}
-                  <div className="flex justify-center items-center overflow-x-auto py-1">
+                  <div className="flex justify-center overflow-x-auto py-1">
                     <DayPicker
                       mode="range"
                       pagedNavigation
-                      numberOfMonths={2}
+                      numberOfMonths={isMobile ? 1 : 2}
                       navLayout="around"
                       disabled={{ before: new Date() }}
                       className="airbnb-day-picker"
@@ -359,16 +430,32 @@ export default function EventFilterBar() {
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
                     {[
-                      { id: 'today', label: 'Today', desc: 'Happening today' },
-                      { id: 'weekend', label: 'This Weekend', desc: 'Upcoming Sat & Sun' },
-                      { id: 'week', label: 'Next 7 Days', desc: 'Next seven days' },
-                      { id: 'month', label: 'This Month', desc: 'Through month-end' },
-                      { id: 'nextMonth', label: 'Next Month', desc: 'All of next month' },
+                      { id: "today", label: "Today", desc: "Happening today" },
+                      {
+                        id: "weekend",
+                        label: "This Weekend",
+                        desc: "Upcoming Sat & Sun",
+                      },
+                      {
+                        id: "week",
+                        label: "Next 7 Days",
+                        desc: "Next seven days",
+                      },
+                      {
+                        id: "month",
+                        label: "This Month",
+                        desc: "Through month-end",
+                      },
+                      {
+                        id: "nextMonth",
+                        label: "Next Month",
+                        desc: "All of next month",
+                      },
                     ].map((p) => (
                       <button
                         key={p.id}
-                        onClick={() => applyPreset(p.id)}
                         type="button"
+                        onClick={() => applyPreset(p.id)}
                         className="p-3.5 rounded-2xl border border-[#E0DCCF] hover:border-stone-900 bg-[#FAF9F5] hover:bg-white text-left transition-all cursor-pointer group shadow-2xs hover:shadow-xs"
                       >
                         <div className="text-xs font-bold text-stone-800 group-hover:text-black">
@@ -386,40 +473,45 @@ export default function EventFilterBar() {
               {/* Popover Footer */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-3 sm:pt-4 mt-3 border-t border-[#F2EFE8]">
                 <div className="text-xs text-stone-600 font-medium">
-                  1. Click on a start date
+                  {!range.from
+                    ? "1. Click on a start date"
+                    : new Date(range?.from).getTime() ===
+                        new Date(range?.to).getTime()
+                      ? `Selected: ${format(range.from, "MMM dd, yyyy")}`
+                      : `${format(range.from, "MMM dd")} - ${format(range.to, "MMM dd, yyyy")}`}
                 </div>
                 <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-3">
-
-                  {range.from && (<button
-                    type="button"
-                    onClick={clearDate}
-                    className="text-xs text-stone-600 hover:text-stone-900 font-semibold cursor-pointer underline underline-offset-4"
-                  >
-                    Clear dates
-                  </button>)}
+                  {range.from && (
+                    <button
+                      onClick={clearDate}
+                      type="button"
+                      className="text-xs text-stone-600 hover:text-stone-900 font-semibold cursor-pointer underline underline-offset-4"
+                    >
+                      Clear dates
+                    </button>
+                  )}
                   <button
-                    type="button"
                     onClick={() => setIsDatePickerOpen(false)}
+                    type="button"
                     className="px-6 py-2 bg-[#222222] hover:bg-black text-white text-xs font-semibold rounded-full cursor-pointer transition-all shadow-sm active:scale-95 ml-auto sm:ml-0"
                   >
                     Done
                   </button>
                 </div>
               </div>
-            </div>)
-          }
+            </div>
+          )}
         </div>
-
-
 
         {/* Sorting Dropdown */}
         <div className="relative min-w-35">
           <select
-            onChange={handleSorting}
             name="sort"
+            value={activeSorting}
+            onChange={handleSorting}
             className="w-full px-3 py-2 text-xs font-medium rounded-xl bg-[#FAF9F5] border border-[#DDD9CE] focus:border-[#E65100] outline-none text-stone-800 appearance-none cursor-pointer"
           >
-            <option value="startDate_asc">Soonest First</option>
+            <option value="startDate_asc">Soonest first</option>
             <option value="startDate_desc">Furthest out</option>
             <option value="price_asc">Price: Low to High</option>
             <option value="price_desc">Price: High to Low</option>
@@ -433,10 +525,10 @@ export default function EventFilterBar() {
         {hasActiveFilters && (
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
               resetFilters();
-              // setSearchVal("");
-              clearSearch();
+              clearDate(e);
+              setIsDatePickerOpen(false);
             }}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition-colors shrink-0 cursor-pointer"
           >
@@ -452,18 +544,20 @@ export default function EventFilterBar() {
         <button
           type="button"
           onClick={() => updateParams({ category: "" })}
-          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 ${activeCategory === ""
-            ? "bg-stone-800 text-white border-stone-800"
-            : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
-            }`}
+          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 ${
+            activeCategory === ""
+              ? "bg-stone-800 text-white border-stone-800"
+              : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+          }`}
         >
           <span>All Category</span>
           {!isCategoriesLoading && (
             <span
-              className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500 ${activeCategory === ""
-                ? "bg-white/20 text-white"
-                : "bg-stone-100 text-stone-600"
-                }`}
+              className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500 ${
+                activeCategory === ""
+                  ? "bg-white/20 text-white"
+                  : "bg-stone-100 text-stone-600"
+              }`}
             >
               {totalCategoryEvent}
             </span>
@@ -472,33 +566,34 @@ export default function EventFilterBar() {
 
         {isCategoriesLoading
           ? [...Array(5)].map((_, i) => (
-            <div
-              key={i}
-              className="h-8 w-24 rounded-full bg-stone-200 animate-pulse shrink-0"
-            />
-          ))
+              <div
+                key={i}
+                className="h-8 w-24 rounded-full bg-stone-200 animate-pulse shrink-0"
+              />
+            ))
           : categories.map((cat) => (
-            <button
-              key={cat._id || cat.id}
-              type="button"
-              onClick={() => updateParams({ category: cat.name })}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 ${activeCategory === cat.name
-                ? "bg-stone-800 text-white border-stone-800"
-                : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+              <button
+                key={cat._id || cat.id}
+                type="button"
+                onClick={() => updateParams({ category: cat.name })}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 ${
+                  activeCategory === cat.name
+                    ? "bg-stone-800 text-white border-stone-800"
+                    : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
                 }`}
-            >
-              <span>{cat.name}</span>
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500 ${activeCategory === cat.name
-                  ? "bg-white/20 text-white"
-                  : "bg-stone-100 text-stone-600"
-                  }`}
               >
-                {cat.eventCount || 0}
-              </span>
-            </button>
-          ))}
-
+                <span>{cat.name}</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500 ${
+                    activeCategory === cat.name
+                      ? "bg-white/20 text-white"
+                      : "bg-stone-100 text-stone-600"
+                  }`}
+                >
+                  {cat.eventCount || 0}
+                </span>
+              </button>
+            ))}
       </div>
 
       {/* Format & Pricing Pills */}
@@ -510,10 +605,11 @@ export default function EventFilterBar() {
               key={i}
               type="button"
               onClick={() => handleFormatChange(f)}
-              className={`px-2.5 py-1 rounded-lg border text-xs font-medium capitalize transition-all cursor-pointer ${activeFormat === f
-                ? "bg-stone-800 text-white border-stone-800"
-                : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
-                }`}
+              className={`px-2.5 py-1 rounded-lg border text-xs font-medium capitalize transition-all cursor-pointer ${
+                activeFormat === f
+                  ? "bg-stone-800 text-white border-stone-800"
+                  : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+              }`}
             >
               {f !== "" ? f : "All Formats"}
             </button>
@@ -525,30 +621,33 @@ export default function EventFilterBar() {
           <button
             type="button"
             onClick={() => handleIsPaid("")}
-            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${filters.isPaid === "" || null
-              ? "bg-stone-800 text-white border-stone-800"
-              : "bg-white border-[#DDD9CE] text-stone-600"
-              }`}
+            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+              filters.isPaid === "" || null
+                ? "bg-stone-800 text-white border-stone-800"
+                : "bg-white border-[#DDD9CE] text-stone-600"
+            }`}
           >
             All
           </button>
           <button
             onClick={() => handleIsPaid(false)} // isPaid = false
             type="button"
-            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${filters.isPaid === false
-              ? "bg-emerald-700 text-white border-emerald-700"
-              : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
-              }`}
+            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+              filters.isPaid === false
+                ? "bg-emerald-700 text-white border-emerald-700"
+                : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+            }`}
           >
             Free
           </button>
           <button
             onClick={() => handleIsPaid(true)} // isPaid = true
             type="button"
-            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${filters.isPaid === true
-              ? "bg-stone-800 text-white border-stone-800"
-              : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
-              }`}
+            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+              filters.isPaid === true
+                ? "bg-stone-800 text-white border-stone-800"
+                : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+            }`}
           >
             Paid
           </button>
@@ -556,4 +655,4 @@ export default function EventFilterBar() {
       </div>
     </div>
   );
-}
+});
