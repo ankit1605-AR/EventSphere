@@ -53,17 +53,23 @@ export const EventFilterBar = memo(() => {
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [calendarTab, setCalendarTab] = useState("dates");
   const [range, setRange] = useState({
-    from: filters.startDate ? parseISO(filters.startDate) : undefined,
-    to: filters.endDate ? parseISO(filters.endDate) : undefined,
+    from: filters.startDate ? parseISO(filters.startDate) : null,
+    to: filters.endDate ? parseISO(filters.endDate) : null,
   });
   const [isMobile, setIsMobile] = useState(false);
   const datePickerRef = useRef(null);
 
   useEffect(() => {
-    if (filters.search !== searchVal && filters.search === "") {
-      setSearchVal("");
-    }
-  }, [filters.search]);
+    setSearchVal(filters.search)
+  }, [filters.search])
+
+  useEffect(() => {
+    setRange({
+      from: filters.startDate ? parseISO(filters.startDate) : null,
+      to: filters.endDate ? parseISO(filters.endDate) : null,
+    });
+  }, [filters.startDate, filters.endDate]);
+
 
   const isDebouncing = searchVal.trim() !== filters.search.trim();
 
@@ -151,7 +157,7 @@ export const EventFilterBar = memo(() => {
     try {
       let { data } = await api.get("/api/categories");
       setCategories(data);
-    } catch (error) {}
+    } catch (error) { }
     setIsCategoriesLoading(false);
   }
 
@@ -349,11 +355,10 @@ export const EventFilterBar = memo(() => {
           <button
             type="button"
             onClick={() => setIsDatePickerOpen((prev) => !prev)}
-            className={`w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2 px-3.5 py-2 text-xs font-medium rounded-xl border transition-all cursor-pointer select-none ${
-              range?.from
-                ? "bg-orange-50 border-orange-200 text-[#C2410C]"
-                : "bg-[#FAF9F5] border-[#DDD9CE] text-stone-700 hover:bg-stone-100"
-            }`}
+            className={`w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2 px-3.5 py-2 text-xs font-medium rounded-xl border transition-all cursor-pointer select-none ${range?.from
+              ? "bg-orange-50 border-orange-200 text-[#C2410C]"
+              : "bg-[#FAF9F5] border-[#DDD9CE] text-stone-700 hover:bg-stone-100"
+              }`}
           >
             <Calendar className=" w-4 h-4 absolute  left-3 top-1/2 -translate-y-1/2 pointer-events-none text-xs" />
             <span className="w-full pl-8 pr-7">{dateLabel()}</span>
@@ -375,22 +380,20 @@ export const EventFilterBar = memo(() => {
                   <button
                     type="button"
                     onClick={() => setCalendarTab("dates")}
-                    className={`px-5 sm:px-7 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                      calendarTab === "dates"
-                        ? "bg-white text-stone-900 shadow-sm"
-                        : "text-stone-600 hover:text-stone-900"
-                    }`}
+                    className={`px-5 sm:px-7 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${calendarTab === "dates"
+                      ? "bg-white text-stone-900 shadow-sm"
+                      : "text-stone-600 hover:text-stone-900"
+                      }`}
                   >
                     Dates
                   </button>
                   <button
                     type="button"
                     onClick={() => setCalendarTab("flexible")}
-                    className={`px-5 sm:px-7 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                      calendarTab === "flexible"
-                        ? "bg-white text-stone-900 shadow-sm"
-                        : "text-stone-600 hover:text-stone-900"
-                    }`}
+                    className={`px-5 sm:px-7 py-1.5 sm:py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${calendarTab === "flexible"
+                      ? "bg-white text-stone-900 shadow-sm"
+                      : "text-stone-600 hover:text-stone-900"
+                      }`}
                   >
                     Flexible
                   </button>
@@ -476,7 +479,7 @@ export const EventFilterBar = memo(() => {
                   {!range.from
                     ? "1. Click on a start date"
                     : new Date(range?.from).getTime() ===
-                        new Date(range?.to).getTime()
+                      new Date(range?.to).getTime()
                       ? `Selected: ${format(range.from, "MMM dd, yyyy")}`
                       : `${format(range.from, "MMM dd")} - ${format(range.to, "MMM dd, yyyy")}`}
                 </div>
@@ -527,7 +530,7 @@ export const EventFilterBar = memo(() => {
             type="button"
             onClick={(e) => {
               resetFilters();
-              clearDate(e);
+              // clearDate(e);
               setIsDatePickerOpen(false);
             }}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition-colors shrink-0 cursor-pointer"
@@ -544,20 +547,18 @@ export const EventFilterBar = memo(() => {
         <button
           type="button"
           onClick={() => updateParams({ category: "" })}
-          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 ${
-            activeCategory === ""
-              ? "bg-stone-800 text-white border-stone-800"
-              : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
-          }`}
+          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 ${activeCategory === ""
+            ? "bg-stone-800 text-white border-stone-800"
+            : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+            }`}
         >
           <span>All Category</span>
           {!isCategoriesLoading && (
             <span
-              className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500 ${
-                activeCategory === ""
-                  ? "bg-white/20 text-white"
-                  : "bg-stone-100 text-stone-600"
-              }`}
+              className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500 ${activeCategory === ""
+                ? "bg-white/20 text-white"
+                : "bg-stone-100 text-stone-600"
+                }`}
             >
               {totalCategoryEvent}
             </span>
@@ -566,34 +567,32 @@ export const EventFilterBar = memo(() => {
 
         {isCategoriesLoading
           ? [...Array(5)].map((_, i) => (
-              <div
-                key={i}
-                className="h-8 w-24 rounded-full bg-stone-200 animate-pulse shrink-0"
-              />
-            ))
+            <div
+              key={i}
+              className="h-8 w-24 rounded-full bg-stone-200 animate-pulse shrink-0"
+            />
+          ))
           : categories.map((cat) => (
-              <button
-                key={cat._id || cat.id}
-                type="button"
-                onClick={() => updateParams({ category: cat.name })}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 ${
-                  activeCategory === cat.name
-                    ? "bg-stone-800 text-white border-stone-800"
-                    : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+            <button
+              key={cat._id || cat.id}
+              type="button"
+              onClick={() => updateParams({ category: cat.name })}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer flex items-center gap-1.5 ${activeCategory === cat.name
+                ? "bg-stone-800 text-white border-stone-800"
+                : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
                 }`}
-              >
-                <span>{cat.name}</span>
-                <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500 ${
-                    activeCategory === cat.name
-                      ? "bg-white/20 text-white"
-                      : "bg-stone-100 text-stone-600"
+            >
+              <span>{cat.name}</span>
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500 ${activeCategory === cat.name
+                  ? "bg-white/20 text-white"
+                  : "bg-stone-100 text-stone-600"
                   }`}
-                >
-                  {cat.eventCount || 0}
-                </span>
-              </button>
-            ))}
+              >
+                {cat.eventCount || 0}
+              </span>
+            </button>
+          ))}
       </div>
 
       {/* Format & Pricing Pills */}
@@ -605,11 +604,10 @@ export const EventFilterBar = memo(() => {
               key={i}
               type="button"
               onClick={() => handleFormatChange(f)}
-              className={`px-2.5 py-1 rounded-lg border text-xs font-medium capitalize transition-all cursor-pointer ${
-                activeFormat === f
-                  ? "bg-stone-800 text-white border-stone-800"
-                  : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
-              }`}
+              className={`px-2.5 py-1 rounded-lg border text-xs font-medium capitalize transition-all cursor-pointer ${activeFormat === f
+                ? "bg-stone-800 text-white border-stone-800"
+                : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+                }`}
             >
               {f !== "" ? f : "All Formats"}
             </button>
@@ -621,33 +619,30 @@ export const EventFilterBar = memo(() => {
           <button
             type="button"
             onClick={() => handleIsPaid("")}
-            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
-              filters.isPaid === "" || null
-                ? "bg-stone-800 text-white border-stone-800"
-                : "bg-white border-[#DDD9CE] text-stone-600"
-            }`}
+            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${filters.isPaid === "" || null
+              ? "bg-stone-800 text-white border-stone-800"
+              : "bg-white border-[#DDD9CE] text-stone-600"
+              }`}
           >
             All
           </button>
           <button
             onClick={() => handleIsPaid(false)} // isPaid = false
             type="button"
-            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
-              filters.isPaid === false
-                ? "bg-emerald-700 text-white border-emerald-700"
-                : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
-            }`}
+            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${filters.isPaid === false
+              ? "bg-emerald-700 text-white border-emerald-700"
+              : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+              }`}
           >
             Free
           </button>
           <button
             onClick={() => handleIsPaid(true)} // isPaid = true
             type="button"
-            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
-              filters.isPaid === true
-                ? "bg-stone-800 text-white border-stone-800"
-                : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
-            }`}
+            className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-all cursor-pointer ${filters.isPaid === true
+              ? "bg-stone-800 text-white border-stone-800"
+              : "bg-white border-[#DDD9CE] text-stone-600 hover:bg-stone-50"
+              }`}
           >
             Paid
           </button>
