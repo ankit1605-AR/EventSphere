@@ -1,5 +1,5 @@
 import api from "@/lib/axios";
-import { Bookmark, Building, Calendar, Edit3, Mail, MapPin, Phone, PlusCircle, Share2, ShieldCheck, Sparkles, Star, Ticket } from "lucide-react";
+import { Bookmark, Building, Calendar, Compass, Edit3, Mail, MapPin, Phone, PlusCircle, Share2, ShieldCheck, Sparkles, Star, Ticket } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -7,7 +7,9 @@ import { format } from "date-fns";
 import { useSelector } from "react-redux";
 import EventCard from "@/components/events/EventCard";
 import { Button } from "@/components/ui/button";
-import QRCode from "react-qr-code";
+import TicketPassCard from "@/components/events/TicketPassCard";
+import EditProfileForm from "@/components/profile/EditProfileForm";
+
 
 export default function ProfilePage() {
 
@@ -182,6 +184,7 @@ export default function ProfilePage() {
 
                             <button
                                 type="button"
+                                onClick={()=>setTab("edit")}
                                 className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-xs font-medium px-3 py-1.5 bg-[#E65100] text-white hover:bg-[#D84315] shadow-sm"
                             >
                                 <Edit3 className="w-3.5 h-3.5" />
@@ -277,6 +280,7 @@ export default function ProfilePage() {
                 <div className="flex items-center gap-2 border-b border-[#EBE8DF] pb-2 overflow-x-auto no-scrollbar">
                     {tabButtons.map(({ id, Icon, title, total }) => (
                         <button
+                            key={id}
                             type="button"
                             onClick={() => setTab(id)}
                             className={`px-4 py-2 text-xs font-semibold rounded-xl transition-all flex items-center gap-2 cursor-pointer shrink-0 shadow-xs ${id === tab
@@ -396,9 +400,52 @@ export default function ProfilePage() {
                     </div>
                 )}
 
-                {tab === "ticket" && <QRCode size={70} value="https://youtu.be/B5IDtTRy7nc?si=1Y7M09N5fmJdLnXk" viewBox={`0 0 256 256`}/>}
+                {tab === "ticket" && (
+                    <div className="space-y-6">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h3 className="text-lg font-bold text-stone-900">
+                                    Active Passes & Reservations
+                                </h3>
+                                <p className="text-xs text-stone-500">
+                                    Verified digital check-in passes for upcoming gatherings.
+                                </p>
+                            </div>
+                            <Link to="/explore">
+                                <Button variant="outline" size="sm" className="gap-2">
+                                    <Compass className="w-4 h-4" />
+                                    <span>Browse More Events</span>
+                                </Button>
+                            </Link>
+                        </div>
 
-                {tab === "edit" && <h1>Edit</h1>}
+                        {registrations.length > 0 ? (
+                            registrations.map((ticket) => <TicketPassCard key={ticket.id || ticket._id} ticket={ticket} />)
+                        ) : (
+                            <div className="bg-white rounded-3xl border border-[#EBE8DF] p-12 text-center max-w-lg mx-auto space-y-4 shadow-subtle">
+                                <div className="w-14 h-14 bg-orange-50 text-[#E65100] rounded-2xl flex items-center justify-center mx-auto border border-orange-100">
+                                    <Ticket className="w-7 h-7" />
+                                </div>
+                                <div className="space-y-1">
+                                    <h4 className="font-bold text-base text-stone-900">
+                                        No active event passes
+                                    </h4>
+                                    <p className="text-xs text-stone-500">
+                                        You haven't registered for any upcoming conclaves yet.
+                                        Explore our curated calendar!
+                                    </p>
+                                </div>
+                                <Link to="/explore">
+                                    <Button variant="primary" size="sm">
+                                        Explore Gatherings
+                                    </Button>
+                                </Link>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                 {tab === "edit" && <EditProfileForm/>}
             </section>
         </div>
     );
