@@ -1,10 +1,13 @@
 import api from "@/lib/axios";
-import { Bookmark, Building, Calendar, Edit3, Mail, MapPin, Phone, Share2, ShieldCheck, Sparkles, Star, Ticket } from "lucide-react";
+import { Bookmark, Building, Calendar, Edit3, Mail, MapPin, Phone, PlusCircle, Share2, ShieldCheck, Sparkles, Star, Ticket } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { format } from "date-fns";
 import { useSelector } from "react-redux";
+import EventCard from "@/components/events/EventCard";
+import { Button } from "@/components/ui/button";
+import QRCode from "react-qr-code";
 
 export default function ProfilePage() {
 
@@ -18,6 +21,7 @@ export default function ProfilePage() {
         hasMore: false,
     });
     const [registrations, setRegistrations] = useState([]);
+    const [tab, setTab] = useState("hosted"); // "hosted" | "bookmark" | "ticket" | "edit"
 
     async function loadProfile() {
         setIsLoading(true);
@@ -77,6 +81,32 @@ export default function ProfilePage() {
         role,
         totalOrganizerReviews,
     } = profileData;
+
+    const tabButtons = [
+        {
+            id: "hosted",
+            title: "Hosted Gatherings",
+            total: pagination.total,
+            Icon: Calendar,
+        },
+        {
+            id: "bookmark",
+            title: "Saved Collections",
+            total: bookmarks.length,
+            Icon: Bookmark,
+        },
+        {
+            id: "ticket",
+            title: "Tickets & Passes",
+            total: registrations.length,
+            Icon: Ticket,
+        },
+        {
+            id: "edit",
+            title: "Edit Profile",
+            Icon: Edit3,
+        },
+    ];
 
     return (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 pb-28">
@@ -219,7 +249,7 @@ export default function ProfilePage() {
 
                 <div className="bg-white rounded-2xl border border-[#EBE8DF] p-5 shadow-xs flex items-center gap-4">
                     <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 border border-emerald-100 text-xl">
-                       <Ticket/>
+                        <Ticket />
                     </div>
                     <div>
                         <p className="text-2xl font-extrabold text-[#111]">
@@ -231,7 +261,7 @@ export default function ProfilePage() {
 
                 <div className="bg-white rounded-2xl border border-[#EBE8DF] p-5 shadow-xs flex items-center gap-4">
                     <div className="w-12 h-12 rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center shrink-0 border border-sky-100 text-xl">
-                        <ShieldCheck/>
+                        <ShieldCheck />
                     </div>
                     <div>
                         <p className="text-2xl font-extrabold text-[#111]">100%</p>
@@ -245,225 +275,130 @@ export default function ProfilePage() {
             {/* Tabs Navigation */}
             <section className="space-y-6">
                 <div className="flex items-center gap-2 border-b border-[#EBE8DF] pb-2 overflow-x-auto no-scrollbar">
-                    <button
-                        type="button"
-                        className="px-4 py-2 text-xs font-semibold rounded-xl transition-all flex items-center gap-2 cursor-pointer shrink-0 bg-stone-900 text-white shadow-xs"
-                    >
-                        <span>📅</span>
-                        <span>Hosted Gatherings</span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white">
-                            3
-                        </span>
-                    </button>
-
-                    <button
-                        type="button"
-                        className="px-4 py-2 text-xs font-semibold rounded-xl transition-all flex items-center gap-2 cursor-pointer shrink-0 text-stone-600 hover:text-stone-900 hover:bg-stone-100"
-                    >
-                        <span>🔖</span>
-                        <span>Saved Collections</span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-200 text-stone-700">
-                            3
-                        </span>
-                    </button>
-
-                    <button
-                        type="button"
-                        className="px-4 py-2 text-xs font-semibold rounded-xl transition-all flex items-center gap-2 cursor-pointer shrink-0 text-stone-600 hover:text-stone-900 hover:bg-stone-100"
-                    >
-                        <span>🎟️</span>
-                        <span>Tickets & Passes</span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-200 text-stone-700">
-                            3
-                        </span>
-                    </button>
-
-                    <button
-                        type="button"
-                        className="px-4 py-2 text-xs font-semibold rounded-xl transition-all flex items-center gap-2 cursor-pointer shrink-0 text-stone-600 hover:text-stone-900 hover:bg-stone-100"
-                    >
-                        <span>✏️</span>
-                        <span>Edit Profile</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        className="px-4 py-2 text-xs font-semibold rounded-xl transition-all flex items-center gap-2 cursor-pointer shrink-0 ml-auto text-stone-500 hover:text-[#E65100] hover:bg-orange-50"
-                    >
-                        <span>👥</span>
-                        <span>Switch Persona</span>
-                    </button>
+                    {tabButtons.map(({ id, Icon, title, total }) => (
+                        <button
+                            type="button"
+                            onClick={() => setTab(id)}
+                            className={`px-4 py-2 text-xs font-semibold rounded-xl transition-all flex items-center gap-2 cursor-pointer shrink-0 shadow-xs ${id === tab
+                                ? "bg-stone-900 text-white shadow-xs"
+                                : "text-stone-600 hover:text-stone-900 hover:bg-stone-100"
+                                }`}
+                        >
+                            <Icon className="w-3.5 h-3.5" />
+                            <span>{title}</span>
+                            {total && (
+                                <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-200 text-stone-700 ${id === tab ? "bg-white/20 text-white" : "bg-stone-200 text-stone-700"}`}
+                                >
+                                    {total}
+                                </span>
+                            )}
+                        </button>
+                    ))}
                 </div>
 
                 {/* Tab Content: Hosted Gatherings */}
-                <div className="space-y-6">
-                    <div className="flex items-center justify-between">
+                {tab === "hosted" && (
+                    <div className="space-y-6">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h3 className="text-lg font-bold text-stone-900">
+                                    Gatherings Curated by {name}
+                                </h3>
+                                <p className="text-xs text-stone-500">
+                                    Exclusive conclaves, conferences, and intimate showcases.
+                                </p>
+                            </div>
+
+                            <Link to="/create-event">
+                                <button
+                                    type="button"
+                                    className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-xs font-medium px-3 py-1.5 bg-[#E65100] text-white hover:bg-[#D84315] shadow-sm"
+                                >
+                                    <PlusCircle className="w-3.5 h-3.5" />
+                                    <span>Host New Event</span>
+                                </button>
+                            </Link>
+                        </div>
+
+                        {events.length > 0 ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                                {events.map((e) => (
+                                    <EventCard key={e.id || e._id} event={e} />
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="bg-white rounded-3xl border border-[#EBE8DF] p-12 text-center max-w-lg mx-auto space-y-4 shadow-subtle">
+                                <div className="w-14 h-14 bg-stone-100 text-stone-500 rounded-2xl flex items-center justify-center mx-auto">
+                                    <Calendar className="w-7 h-7" />
+                                </div>
+                                <div className="space-y-1">
+                                    <h4 className="font-bold text-base text-stone-900">
+                                        No hosted gatherings yet
+                                    </h4>
+                                    <p className="text-xs text-stone-500">
+                                        {true
+                                            ? "Publish your first curated retreat, summit, or cultural showcase to the EventSphere community."
+                                            : "This organizer has not published active public gatherings at the moment."}
+                                    </p>
+                                </div>
+                                {true && (
+                                    <Link to="/create-event">
+                                        <Button variant="primary" size="sm">
+                                            Host an Event
+                                        </Button>
+                                    </Link>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
+
+
+                {tab === "bookmark" && (
+                    <div className="space-y-6">
                         <div>
                             <h3 className="text-lg font-bold text-stone-900">
-                                Gatherings Curated by Rohit Verma
+                                Saved Bookmarks
                             </h3>
                             <p className="text-xs text-stone-500">
-                                Exclusive conclaves, conferences, and intimate showcases.
+                                Curated events bookmarked to revisit or reserve later.
                             </p>
                         </div>
 
-                        <Link to="/create-event">
-                            <button
-                                type="button"
-                                className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-xs font-medium px-3 py-1.5 bg-[#E65100] text-white hover:bg-[#D84315] shadow-sm"
-                            >
-                                <span>➕</span>
-                                <span>Host New Event</span>
-                            </button>
-                        </Link>
+                        {bookmarks.length > 0 ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                                {bookmarks.map((e) => (
+                                    <EventCard key={e.id || e._id} event={e} />
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="bg-white rounded-3xl border border-[#EBE8DF] p-12 text-center max-w-lg mx-auto space-y-4 shadow-subtle">
+                                <div className="w-14 h-14 bg-orange-50 text-[#E65100] rounded-2xl flex items-center justify-center mx-auto border border-orange-100">
+                                    <Bookmark className="w-7 h-7" />
+                                </div>
+                                <div className="space-y-1">
+                                    <h4 className="font-bold text-base text-stone-900">
+                                        No saved gatherings
+                                    </h4>
+                                    <p className="text-xs text-stone-500">
+                                        Bookmark summits, acoustic sessions, and hackathons across
+                                        India to view them here.
+                                    </p>
+                                </div>
+                                <Link to="/explore">
+                                    <Button variant="primary" size="sm">
+                                        Discover Gatherings
+                                    </Button>
+                                </Link>
+                            </div>
+                        )}
                     </div>
+                )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                        {/* Card 1 */}
-                        <Link
-                            to="/events/next-gen-react-summit"
-                            className="group bg-white rounded-2xl border border-[#EAE7DC] overflow-hidden flex flex-col justify-between shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.08)] hover:border-[#D5D0C2] hover:-translate-y-0.5 transition-all duration-300"
-                        >
-                            <div>
-                                <div className="relative aspect-16/10 overflow-hidden bg-stone-100">
-                                    <img
-                                        src="https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=800&q=80"
-                                        alt="Next-Gen React & Server Components Summit"
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                                    />
-                                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-                                        <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/70 text-white backdrop-blur-md shadow-sm">
-                                            Technology & AI
-                                        </span>
-                                        <button
-                                            type="button"
-                                            className="pointer-events-auto w-8 h-8 rounded-full bg-white/90 backdrop-blur-md shadow-sm border border-black/5 flex items-center justify-center text-stone-700 text-xs"
-                                        >
-                                            <span>🔖</span>
-                                        </button>
-                                    </div>
-                                </div>
+                {tab === "ticket" && <QRCode size={70} value="https://youtu.be/B5IDtTRy7nc?si=1Y7M09N5fmJdLnXk" viewBox={`0 0 256 256`}/>}
 
-                                <div className="p-4 space-y-2">
-                                    <div className="flex items-center gap-2 text-xs font-semibold text-[#C2410C]">
-                                        <span>📅</span>
-                                        <span>Sat, Nov 15, 2026</span>
-                                        <span className="text-stone-300 font-normal">•</span>
-                                        <span className="text-stone-500 font-normal truncate">
-                                            Bengaluru
-                                        </span>
-                                    </div>
-                                    <h3 className="font-bold text-base text-[#111] leading-snug line-clamp-2 group-hover:text-[#E65100] transition-colors">
-                                        Next-Gen React & Server Components Summit
-                                    </h3>
-                                </div>
-                            </div>
-
-                            <div className="px-4 pb-4 pt-3 border-t border-[#F2EFE8] flex items-center justify-between text-xs mt-1">
-                                <span className="capitalize text-stone-500 font-medium">
-                                    In-Person
-                                </span>
-                                <span className="text-sm font-bold text-stone-900">₹1,499</span>
-                            </div>
-                        </Link>
-
-                        {/* Card 2 */}
-                        <Link
-                            to="/events/acoustic-sunset-indie-showcase"
-                            className="group bg-white rounded-2xl border border-[#EAE7DC] overflow-hidden flex flex-col justify-between shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.08)] hover:border-[#D5D0C2] hover:-translate-y-0.5 transition-all duration-300"
-                        >
-                            <div>
-                                <div className="relative aspect-16/10 overflow-hidden bg-stone-100">
-                                    <img
-                                        src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=800&q=80"
-                                        alt="Acoustic Sunset Indie Showcase"
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                                    />
-                                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-                                        <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/70 text-white backdrop-blur-md shadow-sm">
-                                            Live Music
-                                        </span>
-                                        <button
-                                            type="button"
-                                            className="pointer-events-auto w-8 h-8 rounded-full bg-white/90 backdrop-blur-md shadow-sm border border-black/5 flex items-center justify-center text-stone-700 text-xs"
-                                        >
-                                            <span>🔖</span>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div className="p-4 space-y-2">
-                                    <div className="flex items-center gap-2 text-xs font-semibold text-[#C2410C]">
-                                        <span>📅</span>
-                                        <span>Fri, Nov 22, 2026</span>
-                                        <span className="text-stone-300 font-normal">•</span>
-                                        <span className="text-stone-500 font-normal truncate">
-                                            Mumbai
-                                        </span>
-                                    </div>
-                                    <h3 className="font-bold text-base text-[#111] leading-snug line-clamp-2 group-hover:text-[#E65100] transition-colors">
-                                        Acoustic Sunset Indie Showcase
-                                    </h3>
-                                </div>
-                            </div>
-
-                            <div className="px-4 pb-4 pt-3 border-t border-[#F2EFE8] flex items-center justify-between text-xs mt-1">
-                                <span className="capitalize text-stone-500 font-medium">
-                                    In-Person
-                                </span>
-                                <span className="text-sm font-bold text-stone-900">₹799</span>
-                            </div>
-                        </Link>
-
-                        {/* Card 3 */}
-                        <Link
-                            to="/events/founders-angel-pitch-conclave"
-                            className="group bg-white rounded-2xl border border-[#EAE7DC] overflow-hidden flex flex-col justify-between shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.08)] hover:border-[#D5D0C2] hover:-translate-y-0.5 transition-all duration-300"
-                        >
-                            <div>
-                                <div className="relative aspect-16/10 overflow-hidden bg-stone-100">
-                                    <img
-                                        src="https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&w=800&q=80"
-                                        alt="Founders & Angel Pitch Conclave"
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                                    />
-                                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-                                        <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/70 text-white backdrop-blur-md shadow-sm">
-                                            Startups & VC
-                                        </span>
-                                        <button
-                                            type="button"
-                                            className="pointer-events-auto w-8 h-8 rounded-full bg-white/90 backdrop-blur-md shadow-sm border border-black/5 flex items-center justify-center text-stone-700 text-xs"
-                                        >
-                                            <span>🔖</span>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div className="p-4 space-y-2">
-                                    <div className="flex items-center gap-2 text-xs font-semibold text-[#C2410C]">
-                                        <span>📅</span>
-                                        <span>Sat, Dec 05, 2026</span>
-                                        <span className="text-stone-300 font-normal">•</span>
-                                        <span className="text-stone-500 font-normal truncate">
-                                            Delhi NCR
-                                        </span>
-                                    </div>
-                                    <h3 className="font-bold text-base text-[#111] leading-snug line-clamp-2 group-hover:text-[#E65100] transition-colors">
-                                        Founders & Angel Pitch Conclave
-                                    </h3>
-                                </div>
-                            </div>
-
-                            <div className="px-4 pb-4 pt-3 border-t border-[#F2EFE8] flex items-center justify-between text-xs mt-1">
-                                <span className="capitalize text-stone-500 font-medium">
-                                    Hybrid
-                                </span>
-                                <span className="text-sm font-bold text-stone-900">Free</span>
-                            </div>
-                        </Link>
-                    </div>
-                </div>
+                {tab === "edit" && <h1>Edit</h1>}
             </section>
         </div>
     );
